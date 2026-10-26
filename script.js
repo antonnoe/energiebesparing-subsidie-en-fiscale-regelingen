@@ -125,6 +125,16 @@
     );
   }
 
+  // Grenzen die de tool toetst. Bron: décret n° 2020-26 du 14 janvier 2020, art. 1 I 3° a, II 5° a en IV
+  // (MaPrimeRénov': woning ten minste 15 jaar voltooid bij de kennisgeving van de toekenning; meer dan 2 jaar
+  // als een warmtepomp of warmtenet samengaat met het verwijderen van een stookolietank). Peil-parameter
+  // p.fr.renov.maprimerenov_ouderdom_woning (voorgesteld).
+  var MPR_OUDERDOM_JAREN = 15;
+  // Code de l'énergie R221-22 (zesde en zevende alinea) en arrêté du 4 septembre 2014, annexe 5: een particulier
+  // mag de CEE-toezegging nog doen tot 14 dagen na de ondertekening van het devis (date d'engagement) en altijd
+  // vóór de start van de werken. Peil-parameter p.fr.renov.cee_termijn_na_engagement (voorgesteld).
+  var CEE_TERMIJN_DAGEN = 14;
+
   function compute(){
     var usage = $("nlfr_usage").value;
     var age = $("nlfr_age").value;
@@ -142,28 +152,58 @@
     var mprColor = "green", mprLabel = "Kansrijk (pre-check)", mprWhy = [];
     if(isStarted){
       mprColor = "red"; mprLabel = "Risico: vaak te laat";
-      mprWhy.push("Werk is gestart: bij MaPrimeRénov’ hoort uitvoering pas na acceptatie van de aanvraag.");
+      mprWhy.push("Werk is gestart: bij MaPrimeRénov’ mogen de werken pas beginnen nadat de Anah de ontvangst van uw aanvraag heeft bevestigd (ontvangstbewijs). Alleen bij uitzondering, bijvoorbeeld bij dringende werken of schade door storm of een ramp, kan de Anah toch een premie toekennen.");
     } else if(isSignedOrStarted){
       mprColor = "amber"; mprLabel = "Check nodig";
-      mprWhy.push("Devis is getekend: laat door het loket bevestigen of dit gevolgen heeft voor uw traject; uitvoering hoort pas na acceptatie.");
+      mprWhy.push("Devis is getekend: laat door het loket bevestigen of dit gevolgen heeft voor uw traject; met de werken beginnen mag pas na het ontvangstbewijs van de Anah.");
     } else {
-      mprWhy.push("U zit vóór start: dit is de juiste volgorde voor MaPrimeRénov’ (dossier → acceptatie → uitvoering).");
+      mprWhy.push("U zit vóór start: dit is de juiste volgorde voor MaPrimeRénov’ (dossier → ontvangstbewijs van de Anah → uitvoering).");
     }
     if(mprPath === "ampleur"){
       mprWhy.push("Rénovation d’ampleur: doorgaans begeleiding (Mon Accompagnateur Rénov’) en strakkere spelregels.");
     }
+    // Hoofdverblijf (art. 1 I 1° en II 1°): een tweede woning heeft geen recht op MaPrimeRénov'.
+    if(usage === "second"){
+      mprColor = "red"; mprLabel = "Niet passend";
+      mprWhy.push("MaPrimeRénov’ geldt alleen voor een hoofdverblijf, of voor een woning die u verhuurt als hoofdverblijf van de huurder. Voor een tweede woning is er geen recht.");
+    }
+    // Ouderdom (art. 1 I 3° a en IV): ten minste 15 jaar; meer dan 2 jaar alleen bij verwijderen van een stookolietank.
+    if(age === "no"){
+      mprColor = "red"; mprLabel = "Niet passend";
+      mprWhy.push("De woning moet voor MaPrimeRénov’ ten minste " + MPR_OUDERDOM_JAREN + " jaar geleden voltooid zijn. Een woning jonger dan 2 jaar komt in geen geval in aanmerking.");
+    } else if(age === "mid"){
+      mprWhy.push("Een woning van 2 tot " + MPR_OUDERDOM_JAREN + " jaar oud komt alleen in aanmerking als u een warmtepomp (niet lucht-lucht) of een aansluiting op een warmtenet combineert met het verwijderen van een stookolietank (dan volstaat meer dan 2 jaar). Anders is er geen recht.");
+      if(mprColor === "green"){ mprColor = "amber"; mprLabel = "Alleen met stookolietank"; }
+    }
+    // Maatregelen per geste (décret 2020-26, annexe 1): in Europees Frankrijk alleen warmtepomp (niet lucht-lucht),
+    // warmtenet, verwijderen stookolietank en audit. Isolatie en ventilatie alleen binnen een rénovation d'ampleur.
+    if(mprPath === "geste" && (work === "envelope" || work === "vent")){
+      mprColor = "red"; mprLabel = "Niet via par geste";
+      mprWhy.push("Per maatregel geeft MaPrimeRénov’ in Europees Frankrijk alleen nog steun voor een warmtepomp (niet lucht-lucht), een warmtenet, het verwijderen van een stookolietank en een audit. Isolatie en ventilatie kunnen alleen binnen een rénovation d’ampleur.");
+    } else if(mprPath === "geste" && work === "heat"){
+      mprWhy.push("Per maatregel geeft MaPrimeRénov’ alleen steun voor een warmtepomp (niet lucht-lucht) of een warmtenet, niet voor een ketel.");
+      if(mprColor === "green"){ mprColor = "amber"; mprLabel = "Check nodig"; }
+    }
 
     // CEE
     var ceeColor = "green", ceeLabel = "Kansrijk (pre-check)", ceeWhy = [];
-    if(!isBeforeSignature){
-      ceeColor = "red"; ceeLabel = "Blokkade-risico";
-      ceeWhy.push("CEE-dossiers vragen doorgaans inschrijving/aanvraag vóór ondertekenen van het devis. Als u al tekende, kan dat te laat zijn.");
+    if(isStarted){
+      ceeColor = "red"; ceeLabel = "Te laat";
+      ceeWhy.push("Het werk is gestart zonder CEE-toezegging: de toezegging moet er vóór de start van de werken zijn. Dan is het te laat.");
+    } else if(stage === "signed"){
+      ceeColor = "amber"; ceeLabel = "Haast";
+      ceeWhy.push("Devis getekend: als particulier kunt u de CEE-toezegging nog doen tot " + CEE_TERMIJN_DAGEN + " dagen na de ondertekening van het devis, en in elk geval vóór de start van de werken. Reken vanaf de datum van ondertekening.");
     } else {
       ceeWhy.push("U zit vóór ondertekenen: dit past bij CEE (eerst inschrijven/akkoord, dan pas devis).");
     }
     if(age === "no"){
       ceeColor = "red"; ceeLabel = "Niet passend";
       ceeWhy.push("CEE geldt doorgaans voor woningen die >2 jaar geleden zijn opgeleverd.");
+    }
+    // Rénovation d'ampleur (décret 2020-26, art. 3 II 2°): de aanvrager laat de CEE uitsluitend door de Anah verzilveren.
+    if(mprPath === "ampleur"){
+      ceeWhy.push("Bij rénovation d’ampleur verzilvert de Anah de CEE; een eigen CEE-aanvraag voor dezelfde werken is niet toegestaan.");
+      if(ceeColor === "green"){ ceeColor = "amber"; ceeLabel = "Via de Anah"; }
     }
     if(work === "unknown"){
       ceeWhy.push("Type werk onzeker: CEE hangt af van standaardoperaties/werksoort. Laat dit bevestigen.");
@@ -172,10 +212,10 @@
 
     // Éco-PTZ
     var ptzColor = "green", ptzLabel = "Kansrijk (pre-check)", ptzWhy = [];
-    if(!isRp){
+    if(!isRp && !isRent){
       ptzColor = "red"; ptzLabel = "Niet passend (meestal)";
       ptzWhy.push("Éco-PTZ is gekoppeld aan résidence principale (of bestemd om dat te worden).");
-    } else {
+    } else if(isRp){
       ptzWhy.push("Résidence principale: basisvoorwaarde lijkt aanwezig.");
     }
     if(age === "no"){
@@ -186,7 +226,7 @@
       if(ptzColor === "green"){ ptzColor = "amber"; ptzLabel = "Check nodig"; }
     }
     if(isRent && ptzColor !== "red"){
-      ptzWhy.push("Bailleur kan, maar er gelden verhuurverplichtingen/termijnen. Laat dit bevestigen.");
+      ptzWhy.push("Verhuur kan: de éco-PTZ is ook voor een woning die u verhuurt of gaat verhuren, op voorwaarde dat de huurder er zijn hoofdverblijf van maakt (binnen zes maanden) en de woning tijdens de looptijd van de lening geen tweede woning of seizoensverhuur wordt. Laat dit bevestigen.");
       if(ptzColor === "green"){ ptzColor = "amber"; ptzLabel = "Check nodig"; }
     }
 
@@ -194,7 +234,7 @@
     var tvaColor = "green", tvaLabel = "Kansrijk (pre-check)", tvaWhy = [];
     if(age === "no"){
       tvaColor = "red"; tvaLabel = "Niet passend";
-      tvaWhy.push("TVA à 5,5% (en 10%) geldt doorgaans alleen voor logementen >2 jaar.");
+      tvaWhy.push("TVA à 5,5% (en 10%) geldt alleen voor woningen die ten minste 2 jaar geleden zijn voltooid.");
     } else if(age === "unknown"){
       tvaColor = "amber"; tvaLabel = "Check nodig";
       tvaWhy.push("Leeftijd woning onbekend: de 2-jaargrens is meestal bepalend.");
@@ -202,6 +242,11 @@
       tvaWhy.push("Woning >2 jaar: basisvoorwaarde lijkt aanwezig.");
     }
     tvaWhy.push("Sinds 1 maart 2025 volstaat een ‘simple mention’ op devis/facture (i.p.v. attest) als de voorwaarden zijn vervuld.");
+    // Ketel op fossiele brandstof (CGI 278-0 bis A, III bis; BOI-TVA-LIQ-30-20-95 §70): sinds 1 maart 2025 normaal tarief.
+    if(work === "heat"){
+      tvaWhy.push("Een ketel die op gas of stookolie kan werken (ook als bijverwarming, of in een hybride warmtepomp) valt sinds 1 maart 2025 onder 20% btw, niet onder 5,5% of 10%. Voor een warmtepomp of houtketel geldt 5,5% wel.");
+      if(tvaColor === "green"){ tvaColor = "amber"; tvaLabel = "Check nodig"; }
+    }
     if(work === "unknown"){
       tvaWhy.push("Type werk onzeker: 5,5% geldt voor energieprestatie-werken met technische criteria.");
       if(tvaColor === "green"){ tvaColor = "amber"; tvaLabel = "Check nodig"; }
@@ -268,10 +313,13 @@
     combo.push("<div style='margin:10px 0 8px 0;'><strong>Waar het in de praktijk misgaat:</strong> timing en ‘dubbele route’.</div>");
     var warn = [];
     if(mprPath === "ampleur"){
-      warn.push("Bij rénovation d’ampleur (parcours accompagné) kan de behandeling van CEE anders lopen dan bij ‘par geste’. Bespreek vóór u apart een CEE-aanvraag start.");
+      warn.push("Bij rénovation d’ampleur (parcours accompagné) verzilvert de Anah de CEE zelf. Doe daarom geen eigen CEE-aanvraag voor dezelfde werken.");
     }
-    if(!isBeforeSignature){
-      warn.push("Als u al tekende: CEE is vaak te laat. Vermijd dan ‘achteraf nog even CEE regelen’ zonder bevestiging.");
+    if(stage === "signed"){
+      warn.push("Als u al tekende: de CEE-toezegging kan als particulier nog tot " + CEE_TERMIJN_DAGEN + " dagen na de ondertekening van het devis, en vóór de start. Regel dit nu en laat het bevestigen.");
+    }
+    if(isStarted){
+      warn.push("Als u al gestart bent: voor CEE is het te laat, want de toezegging moet er vóór de start zijn.");
     }
     if(isStarted){
       warn.push("Als u al gestart bent: laat meteen door het loket beoordelen welke sporen nog open staan.");
@@ -316,13 +364,13 @@
     if(isStarted){
       lines.push("- U bent gestart: laat direct beoordelen welke sporen nog open staan (France Rénov’).");
     } else if(isSignedOrStarted){
-      lines.push("- U heeft getekend: CEE is vaak te laat; MPR: laat bevestigen, en start pas na acceptatie.");
+      lines.push("- U heeft getekend: CEE-toezegging nog mogelijk tot " + CEE_TERMIJN_DAGEN + " dagen na de ondertekening van het devis en vóór de start; MPR: laat bevestigen, en start pas na het ontvangstbewijs van de Anah.");
     } else {
       lines.push("- U zit vóór tekenen/start: houd dit zo totdat loket en voorwaarden zijn bevestigd.");
     }
     lines.push("");
     lines.push("1) Trajectkeuze MPR: " + (mprPath === "ampleur" ? "Rénovation d’ampleur (parcours accompagné)" : (mprPath === "geste" ? "Par geste" : "Onzeker")));
-    lines.push("2) Combinaties (algemeen): MPR kan cumuleren met CEE/éco-PTZ/TVA onder voorwaarden; CEE cumul met MPR/éco-PTZ is toegestaan. Verifieer details bij loket.");
+    lines.push("2) Combinaties (algemeen): MPR kan cumuleren met CEE/éco-PTZ/TVA onder voorwaarden; CEE naast MPR/éco-PTZ kan bij MPR per maatregel; bij rénovation d’ampleur verzilvert de Anah de CEE zelf. Verifieer details bij loket.");
     lines.push("");
     lines.push("3) Juiste loketten/links:");
     lines.push("- France Rénov’ adviseur: https://france-renov.gouv.fr/preparer-projet/trouver-conseiller");

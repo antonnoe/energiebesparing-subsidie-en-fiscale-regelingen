@@ -57,7 +57,8 @@ if (/(19|20) oktober 2026/.test(indexHtml)) fout("Er staat een vaste peildatum i
 const vereist = (id) => { const p = perId.get(id); if (!p) { fout(`${id}: staat niet in peil/waarden.json.`); return null; } return p; };
 { const p = vereist("p.fr.renov.ouderdomsgrens_woning");
   if (p) { const n = p.waarde;
-    if (!script.includes(`>${n} jaar`) || !indexHtml.includes(`≥ ${n} jaar`) || !indexHtml.includes(`< ${n} jaar`) && !indexHtml.includes(`&lt; ${n} jaar`) || !indexHtml.includes(`ouder dan ${n} jaar`)) fout(`${p.id} (${p.naam}): de tool noemt niet overal een ouderdomsgrens van ${n} jaar.`); } }
+    // Per regeling een eigen grens: de keuzelijst kent "Van ${n} tot 15 jaar" en "Jonger dan ${n} jaar" (MaPrimeRénov' 15 jaar, rest rond ${n} jaar); de teksten zeggen "meer dan" (CEE, éco-PTZ) of "ten minste" (btw).
+    if (!script.includes(`>${n} jaar`) || !script.includes(`ten minste ${n} jaar`) || !indexHtml.includes(`Van ${n} tot 15 jaar`) || !indexHtml.includes(`Jonger dan ${n} jaar`) || !indexHtml.includes(`meer dan ${n} jaar`) || !indexHtml.includes(`ouder dan ${n} jaar`)) fout(`${p.id} (${p.naam}): de tool noemt niet overal een ouderdomsgrens van ${n} jaar.`); } }
 { const p = vereist("p.fr.tva.tarief_renovatie");
   if (p) { const t = String(p.waarde).replace(".", ",");
     if (!script.includes(`TVA à ${t}%`) || !indexHtml.includes(`TVA ${t}%`)) fout(`${p.id} (${p.naam}): de tool noemt niet ${t}% btw.`); } }
