@@ -1,8 +1,24 @@
 {
-  "stand": "2026-10-20",
-  "registerversie": "1.4.0",
+  "stand": "2026-10-26",
+  "registerversie": "1.12.0",
   "toelichting": "Kopie van de waarden uit Peil, het parameterregister van Communities Abroad. Wordt bijgewerkt door de Peil-agent; tests/peil.test.mjs vergelijkt de tool hiermee. Parameters met status te_verifieren hebben waarde null en worden niet vergeleken.",
   "parameters": [
+    {
+      "id": "p.fr.renov.cee_termijn_na_engagement",
+      "naam": "CEE, termijn voor de toezegging na ondertekening van het devis",
+      "waarde": 14,
+      "waarde_weergave": "Bij een natuurlijke persoon of een vereniging van eigenaars uiterlijk 14 dagen na de date d'engagement (acceptatie van het devis), en altijd vóór de start van de werken",
+      "bron_url": "https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000046816614",
+      "verificatiedatum": "2026-10-26"
+    },
+    {
+      "id": "p.fr.renov.maprimerenov_ouderdom_woning",
+      "naam": "MaPrimeRénov', minimale ouderdom van de woning",
+      "waarde": 15,
+      "waarde_weergave": "Europees Frankrijk: ten minste 15 jaar voltooid op de datum van kennisgeving van de toekenning; meer dan 2 jaar als een warmtepomp (geen lucht-lucht) of een aansluiting op een warmtenet samengaat met het verwijderen van een stookolietank; overzeese departementen: meer dan 2 jaar",
+      "bron_url": "https://www.legifrance.gouv.fr/loda/id/JORFTEXT000041400291",
+      "verificatiedatum": "2026-10-26"
+    },
     {
       "id": "p.fr.renov.maprimerenov_plafond",
       "naam": "MaPrimeRénov' rénovation d'ampleur, uitgavenplafond en steunpercentages",
@@ -30,9 +46,9 @@
       "id": "p.fr.renov.ouderdomsgrens_woning",
       "naam": "Ouderdomsgrens van de woning voor verlaagd tarief en Eco-PTZ",
       "waarde": 2,
-      "waarde_weergave": "Woning meer dan 2 jaar geleden voltooid bij start werken (btw 5,5% en 10%; eco-PTZ)",
-      "bron_url": "https://www.economie.gouv.fr/particuliers/impots-et-fiscalite/gerer-mes-autres-impots-et-taxes/tva-taux-reduit-pour-quels-travaux",
-      "verificatiedatum": "2026-10-19"
+      "waarde_weergave": "Btw 5,5 procent: ten minste 2 jaar voltooid (art. 278-0 bis A I 1°); btw 10 procent: meer dan 2 jaar (art. 279-0 bis); éco-PTZ: meer dan 2 jaar voltooid bij de start van de werken (art. 244 quater U I-1); CEE: meer dan 2 jaar gebouwd op de date d'engagement (arrêté du 4 septembre 2014, annexe 5)",
+      "bron_url": "https://bofip.impots.gouv.fr/doctrine/BOI-TVA-LIQ-30-20-95",
+      "verificatiedatum": "2026-10-26"
     },
     {
       "id": "p.fr.tva.tarief_renovatie",

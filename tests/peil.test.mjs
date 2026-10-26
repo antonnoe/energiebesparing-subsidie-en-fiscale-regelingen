@@ -71,6 +71,12 @@ const vereist = (id) => { const p = perId.get(id); if (!p) { fout(`${id}: staat 
       const nl = Number(n).toLocaleString("nl-NL");
       if (new RegExp(`${nl}|${n}`).test(zonderPostcode + script)) fout(`${p.id}: de tool noemt een plafondbedrag (${nl}) terwijl hij verder geen bedragen toont; controleer tegen Peil.`);
     } } }
+{ const p = vereist("p.fr.renov.maprimerenov_ouderdom_woning");
+  const m = /var MPR_OUDERDOM_JAREN = (\d+);/.exec(script);
+  if (p && (!m || Number(m[1]) !== p.waarde)) fout(`${p.id}: MPR_OUDERDOM_JAREN in script.js is ${m && m[1]}, Peil ${p.waarde}.`); }
+{ const p = vereist("p.fr.renov.cee_termijn_na_engagement");
+  const m = /var CEE_TERMIJN_DAGEN = (\d+);/.exec(script);
+  if (p && (!m || Number(m[1]) !== p.waarde)) fout(`${p.id}: CEE_TERMIJN_DAGEN in script.js is ${m && m[1]}, Peil ${p.waarde}.`); }
 if (!/geen bedragen/.test(indexHtml)) console.log("info de tool zegt niet meer 'geen bedragen'; controleer of er nieuwe bedragen zijn die tegen Peil moeten.");
 
 for (const p of WAARDEN.parameters) console.log(`ok   ${p.id}`);
