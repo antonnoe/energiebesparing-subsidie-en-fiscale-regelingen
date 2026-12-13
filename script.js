@@ -55,19 +55,67 @@
     geoSummary();
   }
 
+  var FETCH_TIMEOUT_MS = 10000;
+  var DEPARTEMENTEN = [["01","Ain","84"],["02","Aisne","32"],["03","Allier","84"],["04","Alpes-de-Haute-Provence","93"],["05","Hautes-Alpes","93"],["06","Alpes-Maritimes","93"],["07","Ardèche","84"],["08","Ardennes","44"],["09","Ariège","76"],["10","Aube","44"],["11","Aude","76"],["12","Aveyron","76"],["13","Bouches-du-Rhône","93"],["14","Calvados","28"],["15","Cantal","84"],["16","Charente","75"],["17","Charente-Maritime","75"],["18","Cher","24"],["19","Corrèze","75"],["21","Côte-d'Or","27"],["22","Côtes-d'Armor","53"],["23","Creuse","75"],["24","Dordogne","75"],["25","Doubs","27"],["26","Drôme","84"],["27","Eure","28"],["28","Eure-et-Loir","24"],["29","Finistère","53"],["2A","Corse-du-Sud","94"],["2B","Haute-Corse","94"],["30","Gard","76"],["31","Haute-Garonne","76"],["32","Gers","76"],["33","Gironde","75"],["34","Hérault","76"],["35","Ille-et-Vilaine","53"],["36","Indre","24"],["37","Indre-et-Loire","24"],["38","Isère","84"],["39","Jura","27"],["40","Landes","75"],["41","Loir-et-Cher","24"],["42","Loire","84"],["43","Haute-Loire","84"],["44","Loire-Atlantique","52"],["45","Loiret","24"],["46","Lot","76"],["47","Lot-et-Garonne","75"],["48","Lozère","76"],["49","Maine-et-Loire","52"],["50","Manche","28"],["51","Marne","44"],["52","Haute-Marne","44"],["53","Mayenne","52"],["54","Meurthe-et-Moselle","44"],["55","Meuse","44"],["56","Morbihan","53"],["57","Moselle","44"],["58","Nièvre","27"],["59","Nord","32"],["60","Oise","32"],["61","Orne","28"],["62","Pas-de-Calais","32"],["63","Puy-de-Dôme","84"],["64","Pyrénées-Atlantiques","75"],["65","Hautes-Pyrénées","76"],["66","Pyrénées-Orientales","76"],["67","Bas-Rhin","44"],["68","Haut-Rhin","44"],["69","Rhône","84"],["70","Haute-Saône","27"],["71","Saône-et-Loire","27"],["72","Sarthe","52"],["73","Savoie","84"],["74","Haute-Savoie","84"],["75","Paris","11"],["76","Seine-Maritime","28"],["77","Seine-et-Marne","11"],["78","Yvelines","11"],["79","Deux-Sèvres","75"],["80","Somme","32"],["81","Tarn","76"],["82","Tarn-et-Garonne","76"],["83","Var","93"],["84","Vaucluse","93"],["85","Vendée","52"],["86","Vienne","75"],["87","Haute-Vienne","75"],["88","Vosges","44"],["89","Yonne","27"],["90","Territoire de Belfort","27"],["91","Essonne","11"],["92","Hauts-de-Seine","11"],["93","Seine-Saint-Denis","11"],["94","Val-de-Marne","11"],["95","Val-d'Oise","11"]];
+  var REGIOS = {"11": "Île-de-France", "24": "Centre-Val de Loire", "27": "Bourgogne-Franche-Comté", "28": "Normandie", "32": "Hauts-de-France", "44": "Grand Est", "52": "Pays de la Loire", "53": "Bretagne", "75": "Nouvelle-Aquitaine", "76": "Occitanie", "84": "Auvergne-Rhône-Alpes", "93": "Provence-Alpes-Côte d'Azur", "94": "Corse"};
+
+  function fillDepSelect(){
+    var sel = $("nlfr_dep");
+    if(!sel || sel.options.length) return;
+    var o0 = document.createElement("option");
+    o0.value = ""; o0.textContent = "Kies je département";
+    sel.appendChild(o0);
+    DEPARTEMENTEN.forEach(function(d){
+      var o = document.createElement("option");
+      o.value = d[0]; o.textContent = d[1] + " (" + d[0] + ")";
+      sel.appendChild(o);
+    });
+  }
+
+  function showDepFallback(){
+    fillDepSelect();
+    $("nlfr_dep").value = "";
+    show($("nlfr_dep_wrap"));
+  }
+
+  function failLookup(msg){
+    state.communes = [];
+    state.selected = null;
+    hide($("nlfr_commune_wrap"));
+    hide($("nlfr_geo_summary"));
+    setStatus(msg, true);
+    showDepFallback();
+  }
+
   function fetchCommunes(cp){
     var url = "https://geo.api.gouv.fr/communes?codePostal=" + encodeURIComponent(cp) + "&fields=nom,code,departement,region,epci&format=json";
     setStatus("Zoeken…", false);
+    hide($("nlfr_dep_wrap"));
 
-    return fetch(url, { method:"GET" })
+    var done = false;
+    var ctrl = (typeof AbortController !== "undefined") ? new AbortController() : null;
+    var timer = setTimeout(function(){
+      if(done) return;
+      done = true;
+      if(ctrl) { try{ ctrl.abort(); }catch(e){} }
+      failLookup("Het zoeken duurt te lang. Probeer het zo nog eens, of kies hieronder zelf je département.");
+    }, FETCH_TIMEOUT_MS);
+
+    var opts = { method:"GET" };
+    if(ctrl) opts.signal = ctrl.signal;
+
+    return fetch(url, opts)
       .then(function(r){ if(!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
       .then(function(data){
+        if(done) return;
+        done = true; clearTimeout(timer);
         if(!data || !data.length){
           state.communes = [];
           state.selected = null;
           hide($("nlfr_commune_wrap"));
           hide($("nlfr_geo_summary"));
-          setStatus("Geen commune gevonden voor deze postcode. Controleer de 5 cijfers.", true);
+          setStatus("Geen commune gevonden voor deze postcode. Controleer de 5 cijfers, of kies hieronder zelf je département.", true);
+          showDepFallback();
           return;
         }
 
@@ -90,11 +138,9 @@
         setStatus((data.length > 1) ? "Meerdere communes bij deze postcode: kies hieronder." : "Commune gevonden.", false);
       })
       .catch(function(){
-        state.communes = [];
-        state.selected = null;
-        hide($("nlfr_commune_wrap"));
-        hide($("nlfr_geo_summary"));
-        setStatus("Postcode-lookup mislukt (API tijdelijk onbereikbaar). Gebruik direct het France Rénov’-loket.", true);
+        if(done) return;
+        done = true; clearTimeout(timer);
+        failLookup("De postcode-zoeker is nu niet bereikbaar. Je kunt hieronder zelf je département kiezen, of direct het France Rénov’-loket gebruiken.");
       });
   }
 
@@ -398,6 +444,16 @@
     applySelectedCommune(idx);
   });
 
+  $("nlfr_dep").addEventListener("change", function(){
+    var code = this.value, d = null;
+    DEPARTEMENTEN.forEach(function(x){ if(x[0] === code) d = x; });
+    state.communes = []; state.selected = null;
+    if(!d){ state.geo = { commune:"", insee:"", dep:"", depName:"", reg:"", regName:"", epci:"" }; geoSummary(); return; }
+    state.geo = { commune:"", insee:"", dep:d[0], depName:d[1], reg:d[2], regName:REGIOS[d[2]] || "", epci:"" };
+    geoSummary();
+    setStatus("Département gekozen. Je kunt verder met stap 2.", false);
+  });
+
   $("nlfr_calc_btn").addEventListener("click", function(){ compute(); });
 
   $("nlfr_copy_btn").addEventListener("click", function(){
@@ -462,4 +518,24 @@
   { const v = document.getElementById("peilVoet"); if (v) { v.innerHTML = peilVoetHtml(); v.hidden = !PEIL_LABEL_AAN; } }
   // PEIL-EINDE
   window.peilRegelMd = peilRegelMd;
+})();
+
+(function(){
+  // Hoogte melden aan de omringende pagina (iframe op infofrankrijk.com). Zonder luisteraar gebeurt er niets.
+  if(typeof window.addEventListener !== "function" || !window.parent || window.parent === window) return;
+  var last = 0;
+  function melden(){
+    var h = Math.ceil(Math.max(document.documentElement.scrollHeight, document.body ? document.body.scrollHeight : 0));
+    if(h === last) return;
+    last = h;
+    try{ window.parent.postMessage({ type:"if-iframe-height", height:h }, "*"); }catch(e){}
+  }
+  window.addEventListener("load", melden);
+  window.addEventListener("resize", melden);
+  if(typeof ResizeObserver !== "undefined"){
+    var ro = new ResizeObserver(melden);
+    ro.observe(document.documentElement);
+    if(document.body) ro.observe(document.body);
+  }
+  melden();
 })();
